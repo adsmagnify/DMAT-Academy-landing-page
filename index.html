@@ -930,31 +930,45 @@ const WEBHOOK_URL = ""; // optional Google Apps Script Web App URL or Zapier Cat
 const WHATSAPP = "917700090236";
 const FEE_ONE = 25000, FEE_EMI = 30000, DISCOUNT_PCT = 10;
 const PASS_MARK = 6, MAX_ATTEMPTS = 2; // 1 test + 1 retest
+const EXAM_SIZE = 10; // each visitor gets EXAM_SIZE questions drawn at random from QUESTION_BANK
 const NEXT_BATCH_DATE = ""; // e.g. "12 Oct 2026". Leave empty to hide
 const SEATS_LEFT = null;    // e.g. 3. Leave null to hide
-const QUESTIONS = [
-  {q:"You scroll Instagram and stop at an ad. What most likely made you stop?", o:["The brand's logo size","An eye-catching image, video, or headline","The number of hashtags","The time it was posted"], a:1},
-  {q:"A shop spends ₹1,000 on ads and sells products worth ₹4,000. How many times did it earn back its money?", o:["2 times","3 times","4 times","5 times"], a:2},
-  {q:"A bakery wants more customers in its own area. Who should it show ads to?", o:["Everyone in India","People living nearby","People in other countries","Only its existing customers"], a:1},
-  {q:"100 people visit a website and 5 of them buy. What percentage bought?", o:["0.5%","5%","20%","50%"], a:1},
-  {q:"You see a shoe on a website, leave without buying, and later see ads for the same shoe. Why?", o:["It is a coincidence","The brand is reminding interested people to come back","Your phone is broken","Everyone sees the same ads"], a:1},
-  {q:"Which platform would you use to reach working professionals?", o:["LinkedIn","Snapchat","Pinterest","Gaming apps"], a:0},
-  {q:"Two ads cost the same. Ad A gets 10 sales, Ad B gets 40 sales. What would you do?", o:["Stop both ads","Put more money on Ad A","Put more money on Ad B","Keep both exactly the same"], a:2},
-  {q:"You get ₹500 back for every ₹100 you spend on ads. If you spend ₹2,000, how much do you get back?", o:["₹5,000","₹8,000","₹10,000","₹12,000"], a:2},
-  {q:"You want to find out which ad headline works better. What is the smartest way?", o:["Ask a friend","Run both and compare results","Pick the longer one","Pick the one you like more"], a:1},
-  {q:"Why do businesses advertise online instead of only in newspapers or on TV?", o:["Online ads are always free","They can target specific people and measure results","Newspapers are banned","TV ads reach nobody"], a:1}
+const QUESTION_BANK = [
+  {q:"A company is running two advertisements for the same product. Ad A gets many clicks but very few purchases. Ad B gets fewer clicks but generates significantly more purchases. If the objective is to increase sales, what should the marketer primarily consider?", o:["Choose Ad A because it has more clicks","Choose Ad B because it generates more purchases","Choose the ad with more impressions","Run both ads without checking any other data"], a:1},
+  {q:"A company spent ₹24,000 on Google Ads and received 800 clicks. What was the average Cost Per Click?", o:["₹20","₹25","₹30","₹40"], a:2},
+  {q:"A campaign spent ₹50,000 and generated 250 leads. What was the Cost Per Lead?", o:["₹100","₹150","₹200","₹250"], a:2},
+  {q:"A clothing brand wants to reach people who are actively searching on Google for \"buy men's running shoes online.\" Which marketing method would be most suitable?", o:["Google Search Ads","Email signature","Organic social media posts only","Offline newspaper advertisement"], a:0},
+  {q:"An ecommerce brand spent ₹75,000 on advertising and generated ₹3,00,000 in revenue. What was the ROAS?", o:["2X","3X","4X","5X"], a:2},
+  {q:"A campaign generated: 100,000 impressions → 4,000 clicks → 400 leads → 20 sales. At which stage is the biggest conversion problem?", o:["Impressions to clicks","Clicks to leads","Leads to sales","There is no significant problem"], a:2},
+  {q:"A company sells a premium watch for ₹50,000. Which audience is likely to be more relevant for its advertising campaign?", o:["Everyone aged 18 to 65","Users interested in free products","Users showing relevant luxury and premium purchase intent","Users selected randomly"], a:2},
+  {q:"A customer visited an ecommerce website, viewed a product three times and added it to the cart but did not purchase. What would be the most logical next marketing action?", o:["Show a general brand awareness advertisement","Retarget the customer with a relevant product advertisement","Stop advertising to the customer","Show an unrelated product"], a:1},
+  {q:"A marketer wants to identify whether website traffic came from Instagram, Facebook or Google Ads. Which would be most useful?", o:["UTM parameters","Logo variations","Different font styles","Social media followers"], a:0},
+  {q:"A website has high quality content, but several important pages are not appearing in Google search results. What should be investigated first?", o:["Instagram followers","Sitemap, robots.txt and indexing status","Meta Ads budget","Facebook engagement"], a:1},
+  {q:"A company has a monthly advertising budget of ₹2,00,000. The company plans to spend 50% on prospecting, 30% on remarketing and 20% on testing. How much should be allocated to remarketing?", o:["₹40,000","₹50,000","₹60,000","₹80,000"], a:2},
+  {q:"A campaign spends ₹60,000 and generates 300 leads. Out of these leads, 30 customers make a purchase. What is the Cost Per Customer Acquisition?", o:["₹200","₹1,000","₹2,000","₹3,000"], a:2},
+  {q:"A campaign has high CPM, low CTR and low conversions. Which combination should the marketer investigate first?", o:["Creative, audience and offer","Only website hosting","Only payment gateway","Only SEO keywords"], a:0},
+  {q:"Campaign A spends ₹20,000 and generates ₹80,000 in revenue. Campaign B spends ₹1,00,000 and generates ₹3,00,000 in revenue. Which statement is correct?", o:["Campaign B has a higher ROAS","Campaign A has a higher ROAS","Both have the same ROAS","ROAS cannot be calculated"], a:1},
+  {q:"A customer first sees a Meta advertisement. Two days later, the customer searches the brand on Google and makes a purchase. Why can it be difficult to determine which channel deserves credit for the sale?", o:["The customer interacted with multiple marketing touchpoints","Google cannot record purchases","Meta cannot record impressions","SEO automatically gets all the credit"], a:0},
+  {q:"A company's backend shows 500 purchases, while Google Analytics shows only 350 purchases. What is the most logical first step?", o:["Assume the remaining 150 purchases are fake","Check conversion tracking and implementation","Immediately increase the advertising budget","Stop all campaigns"], a:1},
+  {q:"A product sells for ₹2,500. Product cost = ₹1,000. Shipping and operational cost = ₹500. What is the maximum advertising cost per customer before the contribution becomes zero?", o:["₹500","₹750","₹1,000","₹1,500"], a:2},
+  {q:"A campaign spends ₹10,000 per day and generates 50 purchases. The budget is increased to ₹50,000 per day, but purchases increase only to 120. What is the most logical conclusion?", o:["The campaign scaled proportionally","Campaign efficiency decreased as the budget increased","Increasing budgets always reduces purchases","The campaign is definitely broken"], a:1},
+  {q:"A company wants to increase the number of people visiting its website to learn more about its products. Which campaign objective would be the most suitable?", o:["Website Traffic","Brand Awareness","Lead Generation","Sales"], a:0},
+  {q:"Two campaigns have the same advertising budget. Campaign A: 100,000 impressions, 2,000 clicks, 200 leads, 20 customers, ₹1,00,000 revenue. Campaign B: 80,000 impressions, 2,400 clicks, 300 leads, 30 customers, ₹1,20,000 revenue. Which conclusion is best supported by the data?", o:["Campaign A is better because it generated more impressions","Campaign B generated more customers and revenue from the same budget","Campaign A has a better CTR","Both campaigns performed identically"], a:1}
 ];
+function shuffleInPlace(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function pickExam(){ return shuffleInPlace(QUESTION_BANK.slice()).slice(0, EXAM_SIZE); }
+function qs(){ if(state.questions && state.questions.length===EXAM_SIZE) return state.questions; state.questions=pickExam(); save(); return state.questions; }
 /* ================================ */
 
-const KEY = "dmat_state_v2";
+const KEY = "dmat_state_v3";
 try{ if(new URLSearchParams(location.search).get("reset")==="1") localStorage.removeItem(KEY); }catch(e){}
 const $ = s => document.querySelector(s);
 const inr = n => "₹" + n.toLocaleString("en-IN");
 const off = f => f - f*DISCOUNT_PCT/100;
-const fresh = () => ({lead:null, started:false, answers:Array(QUESTIONS.length).fill(null), idx:0, result:null});
+const fresh = () => ({lead:null, started:false, questions:null, answers:Array(EXAM_SIZE).fill(null), idx:0, result:null});
 if(/[?&]reset=1/.test(location.search)){ try{ localStorage.removeItem(KEY); }catch(e){} }
 let state = load();
-if(!state || !Array.isArray(state.answers) || state.answers.length!==QUESTIONS.length || typeof state.idx!=="number"){ state = fresh(); }
+if(!state || !Array.isArray(state.answers) || state.answers.length!==EXAM_SIZE || typeof state.idx!=="number" || (state.questions && (!Array.isArray(state.questions) || state.questions.length!==EXAM_SIZE))){ state = fresh(); }
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 function track(ev, d){
@@ -1020,7 +1034,7 @@ function submitLead(){
   if(!$("#consent").checked){ bad=true; }
   if(bad){ const f=document.querySelector(".field.invalid input, .field.invalid select"); if(f) f.focus(); return; }
   state.lead = {name, email, mobile:"+91"+mobile, qualification:qual, utm:utm()};
-  state.idx=0; state.started=false; state.answers=Array(QUESTIONS.length).fill(null); save();
+  state.questions=pickExam(); state.idx=0; state.started=false; state.answers=Array(EXAM_SIZE).fill(null); state.perm=null; state.attempt=1; state.result=null; state.history=[]; save();
   send(Object.assign({stage:"lead_captured"}, state.lead));
   track("dmat_lead", {qualification:qual});
   openTest();
@@ -1052,6 +1066,7 @@ function renderIntro(){
   $("#beginBtn").focus();
 }
 function renderQ(){
+  const QUESTIONS=qs();
   const i=state.idx, Q=QUESTIONS[i], sel=state.answers[i], last=i===QUESTIONS.length-1;
   const perm=(state.perm && state.perm[i]) || [0,1,2,3];
   $("#testBox").innerHTML = `
@@ -1074,7 +1089,7 @@ function renderQ(){
 }
 function isPassed(r){ return r && (r.passed!==undefined ? r.passed : r.score>=PASS_MARK); }
 function finish(){
-  const score = state.answers.reduce((s,a,k)=> s+(a===QUESTIONS[k].a?1:0), 0);
+  const QUESTIONS=qs(); const score = state.answers.reduce((s,a,k)=> s+(a===QUESTIONS[k].a?1:0), 0);
   const attempt = state.attempt || 1;
   const passed = score >= PASS_MARK;
   const code = passed ? "DMAT10-" + Math.random().toString(36).slice(2,7).toUpperCase() : null;
@@ -1117,7 +1132,8 @@ function renderFail(){
 }
 function startRetest(){
   state.attempt = 2; state.idx = 0; state.result = null; state.started = true;
-  state.answers = Array(QUESTIONS.length).fill(null);
+  const QUESTIONS=qs();
+  state.answers = Array(EXAM_SIZE).fill(null);
   state.perm = QUESTIONS.map(()=>{ const a=[0,1,2,3]; for(let i=3;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; });
   save();
   send(Object.assign({stage:"retest_started", attempt:2}, state.lead));
