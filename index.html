@@ -29,9 +29,10 @@ src="https://www.facebook.com/tr?id=2318891858865175&ev=PageView&noscript=1"/></
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!--
   ================= SETUP =================
-  1. NOTIFY_EMAIL receives each registration and each exam result.
-     The first real submission emails an activation link to that inbox. Confirm it once.
-     WEBHOOK_URL is optional (Google Apps Script or Zapier). Leave blank to use email only.
+  1. WEBHOOK_URL: Google Apps Script Web App URL (google-apps-script/Code.gs).
+     After any script edit: Deploy → Manage deployments → Edit → New version → Deploy.
+     Open the /exec URL in a browser: it must show {"ok":true...}. If you see "doGet not found", redeploy.
+     FormSubmit is used only if WEBHOOK_URL is empty.
   2. Meta Pixels 1704753840648806 and 2318891858865175 are in <head> (PageView). Lead fires on form submit; CompleteRegistration fires when the DMAT is passed.
   3. VIDEOS: paste 2 YouTube video IDs (the part after v= in the link).
   4. GTM dataLayer events: dmat_lead, dmat_exam_start, dmat_complete.
@@ -926,7 +927,7 @@ body.locked .wa-float{display:none}
 <script>
 /* ============ CONFIG ============ */
 const NOTIFY_EMAIL = "adsmagnify@gmail.com";
-const WEBHOOK_URL = ""; // optional Google Apps Script Web App URL or Zapier Catch Hook
+const WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzIjYAcBvUZFk61Pjuh_dvfBvhPmIZAOfZsHC-JX9BSwB5Zea6URqCzPjTiREB4nM2SMg/exec"; // REQUIRED for reliable delivery: paste Google Apps Script Web App URL (see google-apps-script/Code.gs)
 const WHATSAPP = "917700090236";
 const FEE_ONE = 25000, FEE_EMI = 30000, DISCOUNT_PCT = 10;
 const PASS_MARK = 6, MAX_ATTEMPTS = 2; // 1 test + 1 retest
@@ -980,18 +981,22 @@ function track(ev, d){
 }
 function send(p){
   const payload = Object.assign({page:location.href, ts:new Date().toISOString()}, p);
+  // One delivery path only — avoids duplicate emails
   if(WEBHOOK_URL){
-    try{ fetch(WEBHOOK_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body:JSON.stringify(payload)}).catch(()=>{}); }catch(e){}
+    try{
+      fetch(WEBHOOK_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)}).catch(function(){});
+    }catch(e){}
+  } else {
+    emailNotifyFallback(payload);
   }
-  emailNotify(payload);
 }
-function emailNotify(p){
-  if(p.stage!=="lead_captured" && p.stage!=="test_passed" && p.stage!=="test_failed") return;
+function emailNotifyFallback(p){
+  if(p.stage!=="lead_captured" && p.stage!=="test_passed" && p.stage!=="test_failed" && p.stage!=="whatsapp_click") return;
   const utm = p.utm && typeof p.utm==="object" ? Object.keys(p.utm).map(function(k){ return k+"="+p.utm[k]; }).join(", ") : "";
   let subject = "New DMAT registration - " + (p.name || "Unknown");
   if(p.stage==="test_passed") subject = "DMAT passed - " + (p.name||"Unknown") + " scored " + p.score + "/10";
   if(p.stage==="test_failed") subject = "DMAT not passed - " + (p.name||"Unknown") + " scored " + p.score + "/10";
+  if(p.stage==="whatsapp_click") subject = "DMAT WhatsApp click - " + (p.name||"Unknown") + (p.code ? " ("+p.code+")" : "");
   const body = {
     name: p.name || "",
     email: p.email || "",
@@ -1003,10 +1008,11 @@ function emailNotify(p){
     _captcha: "false",
     _replyto: p.email || ""
   };
-  if(p.score!==undefined) body.score = p.score + "/10";
+  if(p.score!==undefined && p.score!==null) body.score = String(p.score) + "/10";
   if(p.attempt) body.attempt = String(p.attempt);
   if(p.scholarship) body.scholarship = p.scholarship;
   if(p.code) body.scholarship_code = p.code;
+  if(p.place) body.place = p.place;
   if(utm) body.utm = utm;
   if(p.page) body.page = p.page;
   try{
@@ -1017,6 +1023,37 @@ function emailNotify(p){
     }).catch(function(){});
   }catch(e){}
 }
+function leadDetailsLine(){
+  const L = state.lead || {};
+  return "Name: " + (L.name||"") + " | Email: " + (L.email||"") + " | Mobile: " + (L.mobile||"") + " | Qualification: " + (L.qualification||"");
+}
+function waPassMsg(kind){
+  const L = state.lead || {}, r = state.result || {};
+  const head = kind==="demo"
+    ? ("Hi, I'm " + (L.name||"") + ". I scored " + r.score + "/10 in the DMAT and want to book a free demo session. Code: " + (r.code||"") + ".")
+    : ("Hi, I'm " + (L.name||"") + ". I scored " + r.score + "/10 in the DMAT and want to claim my FLAT 10% OFF scholarship. Code: " + (r.code||"") + ".");
+  return head + " " + leadDetailsLine();
+}
+function waFailMsg(kind){
+  const L = state.lead || {};
+  const head = kind==="demo"
+    ? ("Hi, I'm " + (L.name||"") + ". I took the DMAT (best score " + bestScore() + "/10) and want to book a free demo session.")
+    : ("Hi, I'm " + (L.name||"") + ". I took the DMAT (best score " + bestScore() + "/10) and want to talk to a counsellor about the Certificate Course in Performance Marketing with Generative AI Specialization.");
+  return head + " " + leadDetailsLine();
+}
+function notifyWhatsApp(place){
+  if(!state.lead) return;
+  const r = state.result || {};
+  send(Object.assign({
+    stage: "whatsapp_click",
+    place: place || "",
+    score: r.score,
+    attempt: r.attempt,
+    scholarship: r.scholarship || (r.passed ? DISCOUNT_PCT+"%" : "none"),
+    code: r.code || ""
+  }, state.lead));
+}
+window.notifyWhatsApp = notifyWhatsApp;
 function utm(){ const p=new URLSearchParams(location.search),o={};
   ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","gclid"].forEach(k=>{ if(p.get(k)) o[k]=p.get(k); }); return o; }
 
@@ -1142,7 +1179,8 @@ function startRetest(){
 }
 function finalFailHTML(){
   const r=state.result;
-  const msg=encodeURIComponent(`Hi, I'm ${state.lead.name}. I took the DMAT (best score ${bestScore()}/10). I'd like to talk to a counsellor about the Certificate Course in Performance Marketing with Generative AI Specialization.`);
+  const msg=encodeURIComponent(waFailMsg("counsel"));
+  const demo=encodeURIComponent(waFailMsg("demo"));
   return `<div class="result">
     <p class="hi2" style="margin:0 0 4px;font-weight:700;color:var(--navy)">Your DMAT result</p>
     <h3 class="cong" style="color:var(--navy)">Thanks for taking the DMAT</h3>
@@ -1153,15 +1191,16 @@ function finalFailHTML(){
       <span>Both attempts are used, so the DMAT scholarship is not available. You can still join the course at the regular fee and get all ₹6,499 in bonuses.</span>
     </div>
     <div class="btns">
-      <a class="btn btn-wa" href="https://wa.me/${WHATSAPP}?text=${msg}" target="_blank" rel="noopener">Talk to a counsellor on WhatsApp</a>
-      <a class="btn btn-blue" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hi, I want to book a free demo session for the performance marketing course.')}" target="_blank" rel="noopener">Book free demo session</a>
+      <a class="btn btn-wa" href="https://wa.me/${WHATSAPP}?text=${msg}" target="_blank" rel="noopener" onclick="notifyWhatsApp('fail_counsel')">Talk to a counsellor on WhatsApp</a>
+      <a class="btn btn-blue" href="https://wa.me/${WHATSAPP}?text=${demo}" target="_blank" rel="noopener" onclick="notifyWhatsApp('fail_demo')">Book free demo session</a>
       <a class="btn btn-ghost" href="tel:+917700090236">Call +91 77000 90236</a>
     </div></div>`;
 }
 function bestScore(){ return Math.max(...(state.history||[{score:0}]).map(x=>x.score)); }
 function resultHTML(){
   const r=state.result;
-  const msg=encodeURIComponent(`Hi, I'm ${state.lead.name}. I scored ${r.score}/10 in the DMAT and want to claim my FLAT 10% OFF scholarship. Code: ${r.code}`);
+  const msg=encodeURIComponent(waPassMsg("claim"));
+  const demo=encodeURIComponent(waPassMsg("demo"));
   return `<div class="result">
     <p class="hi2" style="margin:0 0 4px;font-weight:700;color:var(--navy)"></p>
     <h3 class="cong">Congratulations!</h3>
@@ -1175,8 +1214,8 @@ function resultHTML(){
     </div>
     <p>Valid on the next intake of the Certificate Course in Performance Marketing with Generative AI Specialization. Our counsellor will call you within 24 hours to book your demo session.</p>
     <div class="btns">
-      <a class="btn btn-wa" href="https://wa.me/${WHATSAPP}?text=${msg}" target="_blank" rel="noopener">Claim on WhatsApp</a>
-      <a class="btn btn-blue" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hi, I want to book a free demo session. DMAT code: '+r.code)}" target="_blank" rel="noopener">Book free demo session</a>
+      <a class="btn btn-wa" href="https://wa.me/${WHATSAPP}?text=${msg}" target="_blank" rel="noopener" onclick="notifyWhatsApp('pass_claim')">Claim on WhatsApp</a>
+      <a class="btn btn-blue" href="https://wa.me/${WHATSAPP}?text=${demo}" target="_blank" rel="noopener" onclick="notifyWhatsApp('pass_demo')">Book free demo session</a>
       <a class="btn btn-ghost" href="tel:+917700090236">Call +91 77000 90236</a>
     </div></div>`;
 }
@@ -1253,7 +1292,7 @@ document.querySelectorAll('a[href="#graduates"]').forEach(a=>a.addEventListener(
 (function(){
   const w=$("#waFloat"); if(!w) return;
   w.href="https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent("Hi, I want details about the Certificate Course in Performance Marketing with Generative AI Specialization. My name is ");
-  w.addEventListener("click",()=>track("whatsapp_click",{place:"float"}));
+  w.addEventListener("click",()=>{ if(state.lead) notifyWhatsApp("float"); track("whatsapp_click",{place:"float"}); });
 })();
 /* Sticky bar: hide while form is on screen */
 (function(){
