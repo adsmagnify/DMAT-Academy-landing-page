@@ -22,7 +22,7 @@
  */
 
 var NOTIFY_EMAIL = "adsmagnify@gmail.com, pooja@adsmagnify.in, vinay.h@adsmagnify.in";
-var SPREADSHEET_ID = ""; // leave blank to auto-create / reuse from properties
+var SPREADSHEET_ID = "1-k4_cRHcnz8Ulw9ZxP1k0OOhNxQGtcH1rl7U4L8X6R4"; // DMAT Leads spreadsheet
 var SHEET_NAME = "Leads";
 
 function setupSheet() {
@@ -328,8 +328,8 @@ function testEmail() {
     qualification: "Graduate",
     score: 9,
     attempt: 1,
-    scholarship: "10%",
-    code: "DMAT10-TEST",
+    scholarship: "₹2,500",
+    code: "DMAT2500-TEST",
     ts: new Date().toISOString(),
     page: "https://dmat.adsmagnifyacademy.com/"
   });
